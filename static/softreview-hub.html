@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoftReview Hub</title>
+<style>
+:root{--bg:#f7f8fb;--fg:#1b2030;--mu:#667085;--card:#fff;--bd:#e2e6ef;--ac:#4f46e5;--ok:#15803d;--er:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1220;--fg:#e8ebf5;--mu:#9aa3b8;--card:#181c30;--bd:#2a3050;--ac:#818cf8;--ok:#4ade80;--er:#f87171}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+.logo{font-weight:700;color:var(--ac);text-decoration:none;font-size:1.15rem}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}nav a{padding:6px 12px;border-radius:8px;color:var(--fg);text-decoration:none}
+nav a[aria-current]{background:var(--ac);color:#fff}
+main{max-width:1050px;margin:0 auto;padding:24px 20px 48px}footer{text-align:center;color:var(--mu);padding:20px;font-size:.9rem}
+#banner{background:#fef3c7;color:#78350f;padding:8px 24px;font-size:.92rem}
+h1{margin:.2em 0 .4em}h2{margin-top:1.8em}h3{margin:.1em 0}small,.note{color:var(--mu)}
+.chip{padding:2px 10px;border:1px solid var(--bd);border-radius:99px;font-size:.85rem;display:inline-flex;gap:6px;align-items:center}
+.hero{background:linear-gradient(135deg,var(--ac),#9333ea);color:#fff;padding:36px 28px;border-radius:16px}
+.hero h1{margin-top:0}.hero p{max-width:600px;opacity:.95}
+.btn,button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.alt{background:#fff3;border:1px solid #fff8}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.stat,.card,.rank{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px}
+.stat b{display:block;font-size:1.8rem}.stat span{color:var(--mu)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{color:inherit;text-decoration:none}.big{font-size:1.8rem;color:var(--ac)}
+.card footer{display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;font-size:.88rem}
+.m{display:grid;grid-template-columns:92px 1fr 34px;gap:8px;align-items:center;font-size:.9rem;margin:4px 0}
+.bar{display:inline-block;width:100%;min-width:60px;height:8px;background:var(--bd);border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg)}
+input[type=number]{width:80px}input[type=range]{width:100%;padding:0}
+.rank{display:grid;grid-template-columns:36px 1fr 38% 44px;gap:12px;align-items:center;margin:8px 0}
+.no{font-weight:700;color:var(--ac);font-size:1.2rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chips .chip{padding:6px 12px;cursor:pointer}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--bd)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+td.win{background:#4ade8026;font-weight:600}
+.form{max-width:520px;display:grid;gap:16px}.form label{display:grid;gap:4px}
+.ok{color:var(--ok)}.err{color:var(--er)}.empty{color:var(--mu);padding:20px 0}
+@media(max-width:600px){.rank{grid-template-columns:30px 1fr 44px}.rank .bar{display:none}}
+.box{padding:12px 16px;border-radius:10px;border:1px solid currentColor;margin-top:14px}.box ul{margin:6px 0}.box a{color:inherit}
+button:disabled{opacity:.5}.chips button.chip{background:var(--card);color:var(--fg)}
+.rr{font-size:.85rem;color:var(--mu);padding:2px 0}.rr.new{color:var(--ok);font-weight:600}details{margin-top:8px;font-size:.9rem}.card.hl{outline:2px solid var(--ok)}
+</style></head><body>
+<header><a class="logo" href="#overview">SoftReview Hub</a><nav id="nav"></nav><span id="mode" class="chip"></span></header>
+<div id="banner" hidden></div>
+<main id="view" aria-live="polite"></main>
+<footer>Evaluators are anonymous. Scores run from 1 (poor) to 10 (excellent).</footer>
+<script>
+const CR=['friendliness','price','features','accuracy'];
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const f=v=>v==null?'–':v.toFixed(1);
+const bar=v=>`<span class="bar"><i style="width:${(v||0)*10}%"></i></span>`;
+const row=(c,v)=>`<div class="m"><span>${cap(c)}</span>${bar(v)}<b>${f(v)}</b></div>`;
+const typeOpts=(all)=>(all?'<option value="">All types</option>':'')+T.map(t=>`<option value="${t.product_type_id}">${esc(t.type_name)}</option>`).join('');
+const API=location.protocol==='file:'?'http://127.0.0.1:5000':'';
+let demo=false,S=[],T=[],pick=null,tbl='Brand',R={},lastRated=null;
+
+// Demo backend: same contract as the Flask API, fictitious data, used when the API is unreachable.
+const mock=(()=>{
+ let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ const brands=['Atlas','Cedar','Harbor','Indigo','Juniper','Kestrel','Lumen','Marlow'];
+ const types=['Chatbot','Image Generator','Recommender System'];
+ const db={Brand:brands.map((b,i)=>({brand_id:i+1,brand_name:b})),ProductType:types.map((t,i)=>({product_type_id:i+1,type_name:t})),SoftwareSystem:[],Evaluator:[],EvaluationReport:[],ScoreCriterion:CR.map((c,i)=>({criterion_id:i+1,criterion_name:c})),EvaluationScore:[]};
+ brands.forEach((b,i)=>types.forEach((t,j)=>{if((i+j)%3!==2)db.SoftwareSystem.push({software_id:db.SoftwareSystem.length+1,brand_id:i+1,product_type_id:j+1})}));
+ const add=(sid,sc)=>{const id=db.Evaluator.length+1;db.Evaluator.push({evaluator_id:id});db.EvaluationReport.push({report_id:id,evaluator_id:id,software_id:sid});CR.forEach((c,k)=>db.EvaluationScore.push({report_id:id,criterion_id:k+1,score_value:sc[c]}))};
+ db.SoftwareSystem.forEach(s=>{const base=CR.map(()=>3+rnd()*5);for(let n=0;n<8+Math.floor(rnd()*20);n++)add(s.software_id,Object.fromEntries(CR.map((c,k)=>[c,Math.max(1,Math.min(10,Math.round(base[k]+(rnd()-.5)*4)))])))});
+ const sw=s=>({software_id:s.software_id,brand_id:s.brand_id,brand_name:db.Brand[s.brand_id-1].brand_name,product_type_id:s.product_type_id,type_name:db.ProductType[s.product_type_id-1].type_name});
+ const rank=q=>{const cid=CR.indexOf(q.get('criterion')||'friendliness')+1,tid=q.get('product_type_id'),agg={};
+  const rep=Object.fromEntries(db.EvaluationReport.map(r=>[r.report_id,r.software_id]));
+  db.EvaluationScore.filter(e=>e.criterion_id===cid).forEach(e=>{const a=agg[rep[e.report_id]]??={t:0,n:0};a.t+=e.score_value;a.n++});
+  const dir=q.get('order')==='worst'?1:-1;
+  return db.SoftwareSystem.filter(s=>agg[s.software_id]&&(!tid||s.product_type_id==tid)).map(s=>({...sw(s),average_score:agg[s.software_id].t/agg[s.software_id].n,evaluation_count:agg[s.software_id].n})).sort((a,b)=>dir*(a.average_score-b.average_score)||a.software_id-b.software_id).slice(0,+(q.get('n')||5))};
+ return(path,opt)=>{const u=new URL(path,'http://x'),p=u.pathname,fail=(code,message)=>{throw{code,message}};
+  if(opt?.method==='POST'){const b=JSON.parse(opt.body);for(const c of CR)if(!Number.isInteger(b[c])||b[c]<1||b[c]>10)fail('invalid_evaluation',`${c} must be an integer from 1 to 10.`);if(!db.SoftwareSystem.some(x=>x.software_id===b.software_id))fail('unknown_software','Select a software system from the list.');add(b.software_id,b);return{report_id:db.EvaluationReport.length,software_id:b.software_id}}
+  if(p==='/api/software')return db.SoftwareSystem.map(sw);
+  if(p==='/api/rankings')return rank(u.searchParams);
+  if(p==='/api/criteria')return db.ScoreCriterion;
+  if(p==='/api/tables')return Object.keys(db);
+  return db[p.split('/').pop()]||fail('unknown_table','Select a table from the list.')}})();
+
+async function api(path,body){
+ const opt=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined;
+ if(demo)return structuredClone(mock(path,opt));
+ let r;try{r=await fetch(API+path,opt)}catch{throw{message:'Cannot reach the API. Start Flask and the frontend server.'}}
+ const j=await r.json().catch(()=>({}));
+ if(!j.success)throw j.error||{message:'Unexpected response from the server.'};
+ return j.data}
+
+async function load(){
+ const[sw,types,reps,scs,crit,...rk]=await Promise.all([api('/api/software'),api('/api/tables/ProductType'),api('/api/tables/EvaluationReport'),api('/api/tables/EvaluationScore'),api('/api/criteria'),...CR.map(c=>api(`/api/rankings?criterion=${c}&n=1000`))]);
+ T=types;
+ const cn=Object.fromEntries(crit.map(c=>[c.criterion_id,c.criterion_name])),br={};R={};
+ reps.forEach(r=>br[r.report_id]={id:r.report_id,sid:r.software_id,s:{}});
+ scs.forEach(x=>{if(br[x.report_id])br[x.report_id].s[cn[x.criterion_id]]=x.score_value});
+ Object.values(br).sort((a,b)=>b.id-a.id).forEach(r=>(R[r.sid]??=[]).push(r));
+ S=sw.map(s=>{const avg={};let count=0;
+  CR.forEach((c,i)=>{const r=rk[i].find(x=>x.software_id===s.software_id);avg[c]=r?r.average_score:null;if(r)count=r.evaluation_count});
+  const v=CR.map(c=>avg[c]).filter(x=>x!=null);
+  return{...s,avg,count,overall:v.length?v.reduce((a,b)=>a+b)/v.length:null}})}
+const nm=s=>`${s.brand_name} · ${s.type_name}`;
+
+const V={};
+V.overview=el=>{
+ const stat=(n,l)=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`;
+ const tops=CR.map(c=>{const t=S.filter(s=>s.avg[c]!=null).sort((a,b)=>b.avg[c]-a.avg[c])[0];
+  return t?`<a class="card" href="#rankings"><small>Best for ${c}</small><h3>${esc(t.brand_name)}</h3><small>${esc(t.type_name)}</small><div class="big">${f(t.avg[c])}</div></a>`:''}).join('');
+ el.innerHTML=`<section class="hero"><h1>Find software people actually rate highly</h1><p>Anonymous evaluations of software systems on friendliness, price, features and accuracy. Browse, rank and compare, or add your own review.</p><a class="btn alt" href="#browse">Browse systems</a> <a class="btn alt" href="#rate">Rate a system</a></section>
+ <div class="stats">${stat(S.length,'systems')}${stat(new Set(S.map(s=>s.brand_id)).size,'brands')}${stat(T.length,'product types')}${stat(S.reduce((a,s)=>a+s.count,0).toLocaleString(),'evaluations')}</div>
+ <h2>Top rated</h2><div class="grid">${tops||'<p class="empty">No evaluations yet. Be the first to rate a system.</p>'}</div>
+ <h2>How scoring works</h2><p>Every evaluation scores a system from 1 (poor) to 10 (excellent) on four criteria: <b>friendliness</b> (ease of use), <b>price</b>, <b>features</b> and <b>accuracy</b>. Averages shown across the site are the mean of all evaluations received.</p>`};
+
+V.browse=el=>{
+ el.innerHTML=`<h1>Browse systems</h1><div class="ctl"><input id="q" type="search" placeholder="Search brand or type"><select id="t">${typeOpts(1)}</select><select id="o"><option value="overall">Sort: overall</option>${CR.map(c=>`<option value="${c}">Sort: ${c}</option>`).join('')}<option value="name">Sort: name</option></select></div>${lastRated?`<p class="box ok">✓ Your rating #${lastRated.id} was added (highlighted below).</p>`:''}<div id="list" class="grid"></div>`;
+ const draw=()=>{const q=$('#q').value.toLowerCase(),t=$('#t').value,o=$('#o').value,g=s=>(o==='overall'?s.overall:s.avg[o])??-1;
+  const rows=S.filter(s=>(!t||s.product_type_id==t)&&nm(s).toLowerCase().includes(q)).sort((a,b)=>o==='name'?nm(a).localeCompare(nm(b)):g(b)-g(a));
+  $('#list').innerHTML=rows.map(s=>`<article class="card"><small>${esc(s.type_name)}</small><h3>${esc(s.brand_name)}</h3>${CR.map(c=>row(c,s.avg[c])).join('')}<details ${lastRated&&lastRated.sid===s.software_id?'open':''}><summary>Recent ratings (${(R[s.software_id]||[]).length})</summary>${(R[s.software_id]||[]).slice(0,5).map(r=>`<div class="rr${lastRated&&r.id===lastRated.id?' new':''}">#${r.id}: ${CR.map(c=>`${c.slice(0,4)} ${r.s[c]??'–'}`).join(' · ')}${lastRated&&r.id===lastRated.id?' ← yours':''}</div>`).join('')}</details><footer><span>Overall <b>${f(s.overall)}</b> · ${s.count} evaluations</span><button data-id="${s.software_id}">Rate</button></footer></article>`).join('')||'<p class="empty">No systems match.</p>'};
+ el.querySelectorAll('input,select').forEach(x=>x.oninput=draw);draw();
+ el.onclick=e=>{const b=e.target.closest('button[data-id]');if(b){pick=+b.dataset.id;location.hash='rate'}}};
+
+V.rankings=el=>{
+ el.innerHTML=`<h1>Best and worst systems</h1><p>Choose a criterion and enter N to see the N best or N worst software systems by average score.</p><div class="ctl"><select id="c">${CR.map(c=>`<option value="${c}">${cap(c)}</option>`).join('')}</select><select id="d"><option value="best">N best</option><option value="worst">N worst</option></select><select id="t">${typeOpts(1)}</select><label>N <input id="n" type="number" min="1" max="100" value="5"></label></div><p id="e" class="err"></p><div id="out"></div>`;
+ const go=async()=>{const n=+$('#n').value,t=$('#t').value,c=$('#c').value,d=$('#d').value,e=$('#e');
+  if(!Number.isInteger(n)||n<1||n>100){e.textContent='N must be a whole number from 1 to 100.';return}
+  e.textContent='';
+  try{const rows=await api(`/api/rankings?criterion=${c}&order=${d}&n=${n}${t?`&product_type_id=${t}`:''}`);
+  $('#out').innerHTML=`<h2>${d==='best'?'Best':'Worst'} ${rows.length} by ${c}</h2>`+(rows.map((r,i)=>`<div class="rank"><span class="no">${i+1}</span><div><h3>${esc(r.brand_name)}</h3><small>${esc(r.type_name)} · ${r.evaluation_count} evaluations</small></div>${bar(r.average_score)}<b>${f(r.average_score)}</b></div>`).join('')||'<p class="empty">No evaluations yet.</p>')}
+  catch(x){$('#out').innerHTML=`<p class="err">${esc(x.message)}</p>`}};
+ el.querySelectorAll('select,input').forEach(x=>x.oninput=go);go()};
+
+V.compare=el=>{
+ let sel=null;
+ el.innerHTML=`<h1>Compare systems</h1><p>Pick a product type, then choose 2 to 4 systems to compare side by side.</p><div class="ctl"><select id="t">${typeOpts()}</select></div><div id="chips" class="chips"></div><div id="out" class="scroll"></div>`;
+ const draw=()=>{const t=+$('#t').value,list=S.filter(s=>s.product_type_id===t);
+  sel=(sel||list.slice(0,3).map(s=>s.software_id)).filter(id=>list.some(s=>s.software_id===id));
+  $('#chips').innerHTML=list.map(s=>`<label class="chip"><input type="checkbox" value="${s.software_id}" ${sel.includes(s.software_id)?'checked':''}>${esc(s.brand_name)}</label>`).join('');
+  const cs=list.filter(s=>sel.includes(s.software_id));
+  $('#out').innerHTML=cs.length<2?'<p class="empty">Select at least two systems.</p>':`<table><thead><tr><th></th>${cs.map(s=>`<th>${esc(s.brand_name)}</th>`).join('')}</tr></thead><tbody>${[...CR,'overall'].map(c=>{const v=cs.map(s=>c==='overall'?s.overall:s.avg[c]),m=Math.max(...v.filter(x=>x!=null));return`<tr><th>${cap(c)}</th>${v.map(x=>`<td class="${x===m?'win':''}">${bar(x)} ${f(x)}</td>`).join('')}</tr>`}).join('')}<tr><th>Evaluations</th>${cs.map(s=>`<td>${s.count}</td>`).join('')}</tr></tbody></table>`};
+ el.onchange=e=>{if(e.target.id==='t')sel=null;else if(e.target.type==='checkbox'){const id=+e.target.value;sel=e.target.checked?[...sel,id].slice(-4):sel.filter(x=>x!==id)}draw()};draw()};
+
+V.rate=el=>{
+ const opts=T.map(t=>`<optgroup label="${esc(t.type_name)}">${S.filter(s=>s.product_type_id===t.product_type_id).map(s=>`<option value="${s.software_id}" ${s.software_id===pick?'selected':''}>${esc(s.brand_name)}</option>`).join('')}</optgroup>`).join('');pick=null;
+ el.innerHTML=`<h1>Add an evaluation</h1><p>One submission adds new rows to <b>three tables</b> in a single step: a new anonymous <b>Evaluator</b>, an <b>EvaluationReport</b> linking it to the system, and four <b>EvaluationScore</b> rows (one per criterion). If anything is invalid, nothing is saved and you will see why.</p><form id="fm" class="form"><label>System<select name="software_id">${opts}</select></label>${CR.map(c=>`<label>${cap(c)}: <b id="v-${c}">5</b><input type="range" name="${c}" min="1" max="10" value="5"></label>`).join('')}<button id="go">Submit evaluation</button></form><div id="msg" role="alert" tabindex="-1"></div>`;
+ const fm=$('#fm'),m=$('#msg');
+ fm.oninput=e=>{if(e.target.type==='range')$('#v-'+e.target.name).textContent=e.target.value};
+ fm.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(fm)),body={software_id:+d.software_id},b=$('#go');
+  CR.forEach(c=>body[c]=+d[c]);b.disabled=true;m.className='box';m.textContent='Saving…';
+  try{const r=await api('/api/evaluations',body),s=S.find(x=>x.software_id===body.software_id);
+   lastRated={sid:body.software_id,id:r.report_id};m.className='box ok';m.innerHTML=`<b>✓ Submission acknowledged.</b> Evaluation #${r.report_id} for ${esc(s?nm(s):'the selected system')} was saved.<ul><li>Evaluator: 1 new row</li><li>EvaluationReport: 1 new row (report #${r.report_id})</li><li>EvaluationScore: 4 new rows</li></ul>${demo?'<b>Demo mode:</b> this was not saved to your database. ':''}<a href="#browse">See it in Browse</a> · <a href="#data" id="vt">View the tables</a>`;
+   $('#vt').onclick=()=>{tbl='EvaluationReport'};await load()}
+  catch(x){m.className='box err';m.innerHTML=`<b>✗ Submission rejected.</b> ${esc(x.message||'Unknown error.')}${x.code?` <small>(${esc(x.code)})</small>`:''}<br>Nothing was saved.`}
+  b.disabled=false;m.focus()}};
+
+V.data=async el=>{
+ el.innerHTML=`<h1>Show a table</h1><p>Select a table below or type its name, then press Show to print its contents.</p><div class="ctl"><input id="tb" list="tl" placeholder="Table name" value="${esc(tbl)}"><datalist id="tl"></datalist><button id="sh">Show table</button><input id="q" type="search" placeholder="Filter rows"></div><div id="names" class="chips"></div><div id="out" class="scroll"></div>`;
+ let rows=[],all=false;
+ const draw=()=>{const q=$('#q').value.toLowerCase(),cols=rows[0]?Object.keys(rows[0]):[],m=rows.filter(r=>!q||Object.values(r).join(' ').toLowerCase().includes(q)),lim=all?m.length:300;
+  $('#out').innerHTML=`<h2>${esc(tbl)}</h2><table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${m.slice(0,lim).map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="note">Showing ${Math.min(lim,m.length)} of ${m.length} rows. ${m.length>lim?'<button id="all">Show all rows</button>':''}</p>`};
+ const pull=async()=>{const n=$('#tb').value.trim();try{rows=await api('/api/tables/'+encodeURIComponent(n));tbl=n;all=false;draw()}catch(e){$('#out').innerHTML=`<p class="err">${esc(e.message)}</p>`}};
+ el.onclick=e=>{const c=e.target.closest('[data-t]');if(c){$('#tb').value=c.dataset.t;pull()}else if(e.target.id==='sh')pull();else if(e.target.id==='all'){all=true;draw()}};
+ $('#tb').onkeydown=e=>{if(e.key==='Enter')pull()};$('#q').oninput=draw;
+ try{const names=await api('/api/tables');$('#tl').innerHTML=names.map(n=>`<option value="${n}">`).join('');$('#names').innerHTML=names.map(n=>`<button class="chip" data-t="${n}">${n}</button>`).join('');await pull()}
+ catch(e){$('#out').innerHTML=`<p class="err">${esc(e.message)}</p>`}};
+
+const PAGES=Object.keys(V);
+function nav(){const p=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'overview',el=$('#view');
+ $('#nav').innerHTML=PAGES.map(x=>`<a href="#${x}" ${x===p?'aria-current="page"':''}>${{overview:'Overview',browse:'Browse',rankings:'Best / worst',compare:'Compare',rate:'Add data',data:'Show tables'}[x]}</a>`).join('');
+ el.onclick=el.onchange=null;V[p](el);scrollTo(0,0)}
+
+(async()=>{
+ try{await api('/health');await load()}
+ catch(e){demo=true;await load();const b=$('#banner'),u=e.message==='Unexpected response from the server.';b.hidden=false;
+  b.innerHTML=`<b>Demo mode.</b> ${u?'This address replied, but it is not the SoftReview API.':esc(e.message||'The API did not respond.')} Address tried: ${esc((API||location.origin)+'/health')}. The page is showing fictitious sample data, and anything you submit is NOT saved to your database. To use live data, open this page from the running Flask app.`}
+ $('#mode').textContent=demo?'Demo data (not saved)':'Live database';
+ addEventListener('hashchange',nav);nav()})();
+</script></body></html>
